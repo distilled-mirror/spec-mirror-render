@@ -17578,6 +17578,107 @@
         }
       }
     },
+    "/flow-runs/{flowRunId}/signals/{channelName}": {
+      "parameters": [
+        {
+          "$ref": "#/paths/~1flow-runs~1{flowRunId}/parameters/0"
+        },
+        {
+          "name": "channelName",
+          "in": "path",
+          "description": "The channel to deliver the signal on. The flow receives it by waiting on this channel. Use 1 to 128 letters, digits, spaces, `.`, `_` or `-`. URL-encode spaces, as in `hello%20world`.",
+          "example": "approval",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9 ._-]+$"
+          },
+          "required": true
+        }
+      ],
+      "post": {
+        "summary": "Deliver flow run signal",
+        "description": "Deliver a signal to an active flow run on the provided channel. The flow receives the signal's payload when it waits on that channel. Returns 404 if the flow run doesn't exist, and 409 if it has already finished.",
+        "tags": [
+          "Workflow Flows"
+        ],
+        "operationId": "deliverFlowRunSignal",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "payload": {
+                    "description": "The JSON value the flow receives with the signal, up to 250 KB once whitespace is removed. Omit it, or send null, to deliver a signal with no value.",
+                    "nullable": true,
+                    "x-go-type": "json.RawMessage"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Signal delivered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "flowRunId",
+                    "channelName",
+                    "id"
+                  ],
+                  "properties": {
+                    "flowRunId": {
+                      "type": "string",
+                      "example": "frn-d0hp8fs9c44c73a6f1qg"
+                    },
+                    "channelName": {
+                      "type": "string",
+                      "example": "approval"
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "The ID of the delivered signal.",
+                      "example": "019a7c1e-6f2b-7c3d-9a41-2f6c8e0b5d17"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/401Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/403Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/409Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/429RateLimit"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/503ServiceUnavailable"
+          }
+        }
+      }
+    },
     "/flow-runs/{flowRunId}/steps": {
       "parameters": [
         {
