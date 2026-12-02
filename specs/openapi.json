@@ -9879,7 +9879,7 @@
             "$ref": "#/paths/~1metrics~1cpu/get/responses/200"
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400TaskRunMetricsBadRequest"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -9939,7 +9939,7 @@
             "$ref": "#/paths/~1metrics~1cpu/get/responses/200"
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400TaskRunMetricsBadRequest"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -18208,7 +18208,7 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 86400,
-                    "description": "The number of seconds of inactivity before Render suspends the sandbox. Use 0 to disable automatic idle suspension. Positive values must be between 300 and 86400. Defaults to 900, or to the source sandbox's idle timeout when creating a sandbox from a snapshot.\n"
+                    "description": "The number of seconds of inactivity before Render suspends the sandbox. Use 0 to disable automatic idle suspension. Positive values must be between 60 and 86400. Defaults to 900, or to the source sandbox's idle timeout when creating a sandbox from a snapshot.\n"
                   },
                   "env": {
                     "type": "object",
@@ -25991,6 +25991,16 @@
       },
       "400MetricsBadRequest": {
         "description": "The request could not be understood by the server. The error body's\noptional `code` field identifies specific failures that clients can\nhandle machine-readably.\n\nError codes:\n- `too_many_resources`: the project or environment named by the\n  `project` or `environment` filter contains more resources than a\n  single query supports (maximum 50)\n- `multiple_regions`: the queried resources span more than one region\n",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/error"
+            }
+          }
+        }
+      },
+      "400TaskRunMetricsBadRequest": {
+        "description": "The request could not be understood by the server. The error body's\noptional `code` field identifies specific failures that clients can\nhandle machine-readably.\n\nError codes:\n- `multiple_regions`: the queried resources span more than one region\n",
         "content": {
           "application/json": {
             "schema": {
