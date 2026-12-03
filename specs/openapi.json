@@ -16180,8 +16180,52 @@
         ],
         "operationId": "createWorkflowVersion",
         "responses": {
-          "202": {
-            "description": "Workflow version created"
+          "201": {
+            "description": "Workflow version created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "workflowId",
+                    "name",
+                    "createdAt",
+                    "status"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "workflowId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "commitId": {
+                      "type": "string",
+                      "description": "The full Git commit ID used to build this workflow version. Omitted for image-backed versions."
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "created",
+                        "building",
+                        "registering",
+                        "build_failed",
+                        "registration_failed",
+                        "ready"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/401Unauthorized"
@@ -16229,40 +16273,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "required": [
-                    "id",
-                    "workflowId",
-                    "name",
-                    "createdAt",
-                    "status"
-                  ],
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "workflowId": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "created",
-                        "building",
-                        "registering",
-                        "build_failed",
-                        "registration_failed",
-                        "ready"
-                      ]
-                    }
-                  }
+                  "$ref": "#/paths/~1workflowversions/post/responses/201/content/application~1json/schema"
                 }
               }
             }
@@ -19033,6 +19044,55 @@
         }
       }
     },
+    "/sandboxes/{sandboxId}/execs/{execId}/stop": {
+      "parameters": [
+        {
+          "$ref": "#/paths/~1sandboxes~1{sandboxId}/parameters/0"
+        },
+        {
+          "$ref": "#/paths/~1sandboxes~1{sandboxId}~1execs~1{execId}/parameters/1"
+        }
+      ],
+      "post": {
+        "summary": "Stop execution",
+        "description": "Stop a running command without terminating the sandbox. This operation is\nidempotent when the command has already finished. File-transfer executions\ncannot be stopped with this endpoint.\n",
+        "operationId": "stop-sandbox-execution",
+        "tags": [
+          "Sandboxes"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/paths/~1sandboxes~1{sandboxId}/get/parameters/0"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Command stopped or already finished."
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/401Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/403Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/429RateLimit"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/503ServiceUnavailable"
+          }
+        }
+      }
+    },
     "/sandboxes/{sandboxId}/terminate": {
       "parameters": [
         {
@@ -21665,7 +21725,7 @@
         ],
         "properties": {
           "workflowVersion": {
-            "$ref": "#/paths/~1workflowversions~1{workflowVersionId}/get/responses/200/content/application~1json/schema"
+            "$ref": "#/paths/~1workflowversions/post/responses/201/content/application~1json/schema"
           },
           "cursor": {
             "$ref": "#/components/schemas/cursor"
