@@ -6098,6 +6098,7 @@
                         "edge_cache_purged",
                         "auto_deploy_disabled",
                         "auto_deploy_enabled",
+                        "workflow_version_ended",
                         "postgres_available",
                         "postgres_backup_completed",
                         "postgres_backup_failed",
@@ -7269,6 +7270,21 @@
                               "type": "object"
                             }
                           ]
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "workflowVersionId",
+                            "status"
+                          ],
+                          "properties": {
+                            "workflowVersionId": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string"
+                            }
+                          }
                         }
                       ]
                     }
@@ -9547,7 +9563,7 @@
         }
       }
     },
-    "/metrics/replication-lag": {
+    "/metrics/postgres-load": {
       "parameters": [
         {
           "$ref": "#/components/parameters/startTimeParam"
@@ -9566,6 +9582,41 @@
             "type": "string",
             "example": "dpg-xxxxx"
           }
+        }
+      ],
+      "get": {
+        "summary": "Get Postgres load",
+        "description": "Get the average number of active sessions on a Postgres database over\neach step, by what each session was waiting on. A session that is\nrunning and not waiting counts as `CPU`. Load well above the\ndatabase's CPU count means sessions are queuing, and load concentrated\nin one wait event, such as `Lock` or `IO`, shows where they wait.\n\nReturns one time series per wait event, labeled `waitEventType` and\n`waitEvent` with Postgres's wait event names (for example `Lock` and\n`relation`, or `IO` and `DataFileRead`), in `unitless`. Sessions in\nall of the instance's databases are added together. An idle database\nreturns no series. For a high availability database, only the primary\nis counted; pass a read replica's ID to get that replica's load.\nQuery one Postgres ID at a time.\n",
+        "operationId": "get-postgres-load",
+        "tags": [
+          "Metrics"
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/paths/~1metrics~1cpu/get/responses/200"
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          }
+        }
+      }
+    },
+    "/metrics/replication-lag": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/startTimeParam"
+        },
+        {
+          "$ref": "#/components/parameters/endTimeParam"
+        },
+        {
+          "$ref": "#/paths/~1metrics~1cpu/parameters/2"
+        },
+        {
+          "$ref": "#/paths/~1metrics~1postgres-load/parameters/3"
         },
         {
           "$ref": "#/paths/~1metrics~1cpu/parameters/5"
@@ -9579,7 +9630,7 @@
       ],
       "get": {
         "summary": "Get replica lag",
-        "description": "Get seconds of replica lag of a Postgres replica.\n",
+        "description": "Get the seconds each read replica of a Postgres database is behind\nits primary. Pass the primary's ID. Returns one time series per read\nreplica, labeled `host` with the replica's ID. High availability\nstandbys are not included.\n",
         "operationId": "get-replication-lag",
         "tags": [
           "Metrics"
@@ -9593,6 +9644,216 @@
           },
           "404": {
             "$ref": "#/components/responses/404NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          }
+        }
+      }
+    },
+    "/metrics/postgres-replication-slot-lag": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/startTimeParam"
+        },
+        {
+          "$ref": "#/components/parameters/endTimeParam"
+        },
+        {
+          "$ref": "#/paths/~1metrics~1cpu/parameters/2"
+        },
+        {
+          "$ref": "#/paths/~1metrics~1postgres-load/parameters/3"
+        }
+      ],
+      "get": {
+        "summary": "Get logical replication slot lag",
+        "description": "Get the bytes of write-ahead log (WAL) that each logical replication\nslot's client has not yet confirmed, for one Postgres database. A\ngrowing value means the client (for example, a change data capture\ntool) is falling behind or disconnected. Postgres keeps the WAL a slot\nstill needs on disk, so a lagging slot grows disk usage.\n\nA slot that Postgres has invalidated, for example after it kept more\nWAL than Postgres allows, keeps reporting lag but holds no disk, and\nits client cannot resume from it. Such a slot has no values in\n`/metrics/postgres-replication-slot-retained-wal`.\n\nReturns one time series per slot, labeled `slotName`, in `bytes`.\nTemporary slots that Postgres creates to copy tables for a new\nsubscription are not included. Query one Postgres ID at a time.\n",
+        "operationId": "get-postgres-replication-slot-lag",
+        "tags": [
+          "Metrics"
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/paths/~1metrics~1cpu/get/responses/200"
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          }
+        }
+      }
+    },
+    "/metrics/postgres-replication-slot-retained-wal": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/startTimeParam"
+        },
+        {
+          "$ref": "#/components/parameters/endTimeParam"
+        },
+        {
+          "$ref": "#/paths/~1metrics~1cpu/parameters/2"
+        },
+        {
+          "$ref": "#/paths/~1metrics~1postgres-load/parameters/3"
+        }
+      ],
+      "get": {
+        "summary": "Get logical replication slot retained WAL",
+        "description": "Get the bytes of write-ahead log (WAL) each logical replication slot\nkeeps on disk, for one Postgres database. Postgres cannot remove WAL\nthat a slot still needs, so a slot whose client is disconnected or\nfalling behind grows this value and the database's disk usage with\nit.\n\nA slot that Postgres has invalidated, for example after it kept more\nWAL than Postgres allows, has no values here: it holds no disk, and\nits client cannot resume from it.\n\nReturns one time series per slot, labeled `slotName`, in `bytes`.\nTemporary slots that Postgres creates to copy tables for a new\nsubscription are not included. Query one Postgres ID at a time.\n",
+        "operationId": "get-postgres-replication-slot-retained-wal",
+        "tags": [
+          "Metrics"
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/paths/~1metrics~1cpu/get/responses/200"
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          }
+        }
+      }
+    },
+    "/metrics/postgres-replication-slot-active": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/startTimeParam"
+        },
+        {
+          "$ref": "#/components/parameters/endTimeParam"
+        },
+        {
+          "$ref": "#/paths/~1metrics~1cpu/parameters/2"
+        },
+        {
+          "$ref": "#/paths/~1metrics~1postgres-load/parameters/3"
+        }
+      ],
+      "get": {
+        "summary": "Get logical replication slot activity",
+        "description": "Get whether a client is connected to each logical replication slot\nof one Postgres database: `1` while connected, `0` otherwise. A slot\nthat stays at `0` still keeps write-ahead log on disk; compare it\nwith `/metrics/postgres-replication-slot-retained-wal`, which has no\nvalues for a slot Postgres has invalidated.\n\nReturns one time series per slot, labeled `slotName`, in `unitless`.\nTemporary slots that Postgres creates to copy tables for a new\nsubscription are not included. Query one Postgres ID at a time.\n",
+        "operationId": "get-postgres-replication-slot-active",
+        "tags": [
+          "Metrics"
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/paths/~1metrics~1cpu/get/responses/200"
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          }
+        }
+      }
+    },
+    "/metrics/postgres-database-size": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/startTimeParam"
+        },
+        {
+          "$ref": "#/components/parameters/endTimeParam"
+        },
+        {
+          "$ref": "#/paths/~1metrics~1cpu/parameters/2"
+        },
+        {
+          "$ref": "#/paths/~1metrics~1postgres-load/parameters/3"
+        }
+      ],
+      "get": {
+        "summary": "Get database size",
+        "description": "Get the on-disk size of each database in a Postgres instance, in\n`bytes`. Returns one time series per database, labeled `resource`\n(the Postgres ID) and `databaseName`. The `postgres`, `template0`\nand `template1` databases are not included.\n\nCompare the total with disk usage (`/metrics/disk-usage`) to see how\nmuch of the disk holds table and index data, as opposed to\nwrite-ahead log and other files.\n",
+        "operationId": "get-postgres-database-size",
+        "tags": [
+          "Metrics"
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/paths/~1metrics~1cpu/get/responses/200"
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          }
+        }
+      }
+    },
+    "/metrics/postgres-transaction-id-exhaustion": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/startTimeParam"
+        },
+        {
+          "$ref": "#/components/parameters/endTimeParam"
+        },
+        {
+          "$ref": "#/paths/~1metrics~1cpu/parameters/2"
+        },
+        {
+          "$ref": "#/paths/~1metrics~1postgres-load/parameters/3"
+        }
+      ],
+      "get": {
+        "summary": "Get transaction ID exhaustion",
+        "description": "Get the age of the oldest unfrozen transaction ID in a Postgres\ninstance, as a whole-number percentage of 2 billion transaction IDs.\nPostgres stops accepting writes at about 107, shortly before\ntransaction ID wraparound. Vacuum freezes old rows to bring the value\nback down.\n\nReturns one time series with no labels, in `unitless` percent, for\nthe database with the oldest unfrozen transaction ID. Query one\nPostgres ID at a time.\n",
+        "operationId": "get-postgres-transaction-id-exhaustion",
+        "tags": [
+          "Metrics"
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/paths/~1metrics~1cpu/get/responses/200"
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          }
+        }
+      }
+    },
+    "/metrics/postgres-transaction-id-exhaustion-limit": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/startTimeParam"
+        },
+        {
+          "$ref": "#/components/parameters/endTimeParam"
+        },
+        {
+          "$ref": "#/paths/~1metrics~1cpu/parameters/2"
+        },
+        {
+          "$ref": "#/paths/~1metrics~1postgres-load/parameters/3"
+        }
+      ],
+      "get": {
+        "summary": "Get transaction ID exhaustion limit",
+        "description": "Get the transaction ID exhaustion percentage at which Postgres forces\nan autovacuum to prevent wraparound (`autovacuum_freeze_max_age`), on\nthe same scale as `/metrics/postgres-transaction-id-exhaustion`.\nExhaustion that stays above this limit means vacuum is not keeping\nup.\n\nReturns one time series with no labels, in `unitless` percent.\nQuery one Postgres ID at a time.\n",
+        "operationId": "get-postgres-transaction-id-exhaustion-limit",
+        "tags": [
+          "Metrics"
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/paths/~1metrics~1cpu/get/responses/200"
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -14513,6 +14774,134 @@
         }
       }
     },
+    "/build-sources/{buildSourceId}/services": {
+      "parameters": [
+        {
+          "$ref": "#/paths/~1build-sources~1{buildSourceId}/parameters/0"
+        }
+      ],
+      "post": {
+        "summary": "Link services",
+        "description": "Link services to a build source. Each service links on its own: a\nservice that fails to link doesn't stop the others, and its entry in\n`services` says why. Nothing links when the build source would pass\n150 linked services, or when `deploy` is invalid.\n\nBy default, each newly linked service with autodeploy enabled deploys.\nUse `deploy.serviceScope` to deploy none of them (`none`), or to choose\nwhich of them deploy (`custom`), regardless of their autodeploy\nsetting. With `custom`, `deploy.serviceIds` must also be in\n`serviceIds`.\n\nThe services that deploy share one build. If the build source has an\nup-to-date build, they deploy it instead of starting a new one.\n",
+        "operationId": "link-services-to-build-source",
+        "tags": [
+          "Build Sources"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "serviceIds"
+                ],
+                "properties": {
+                  "serviceIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "IDs of the services to link. You must be authorized to update each service.\n"
+                  },
+                  "deploy": {
+                    "$ref": "#/paths/~1build-sources~1{buildSourceId}~1builds/post/requestBody/content/application~1json/schema/properties/deploy"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "services"
+                  ],
+                  "properties": {
+                    "build": {
+                      "allOf": [
+                        {
+                          "$ref": "#/paths/~1build-sources~1{buildSourceId}~1builds~1{buildId}/get/responses/200/content/application~1json/schema"
+                        }
+                      ],
+                      "description": "The build the deploys use, which may be an up-to-date build that was reused. Absent when no deploy started, or the build source is image-based.\n"
+                    },
+                    "services": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "serviceId",
+                          "status"
+                        ],
+                        "properties": {
+                          "serviceId": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "linked",
+                              "linked_deploy_queued",
+                              "linked_deploy_not_started",
+                              "not_linked"
+                            ],
+                            "description": "What happened to the service:\n\n- `linked`: the service is linked. `deployId` is set when the link started a deploy.\n- `linked_deploy_queued`: the service is linked, and its deploy waits in the service's queue behind one in progress. `deployId` is absent.\n- `linked_deploy_not_started`: the service is linked, but the deploy it was to get didn't start. `error` says why, and `deploySkippedReason` is set when Render skipped the deploy, such as for a suspended service.\n- `not_linked`: the service isn't linked. `error` says why.\n"
+                          },
+                          "deployId": {
+                            "type": "string",
+                            "description": "The deploy the link started. Absent when it started none, or when `status` is `linked_deploy_queued`."
+                          },
+                          "deploySkippedReason": {
+                            "allOf": [
+                              {
+                                "$ref": "#/paths/~1build-sources~1{buildSourceId}~1builds/post/responses/201/content/application~1json/schema/allOf/1/properties/skippedServices/items/properties/reason"
+                              }
+                            ],
+                            "description": "Why Render skipped the deploy of a service that was to deploy. `status` is then `linked_deploy_not_started`. Absent otherwise."
+                          },
+                          "error": {
+                            "type": "string",
+                            "description": "Why the service is `not_linked`, or why its deploy didn't start. Absent when `linked` or `linked_deploy_queued`."
+                          }
+                        }
+                      },
+                      "description": "One entry per requested service, in request order. A repeated ID has one entry.\n"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/401Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/403Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/429RateLimit"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/503ServiceUnavailable"
+          }
+        }
+      }
+    },
     "/build-sources/{buildSourceId}/builds/{buildId}": {
       "parameters": [
         {
@@ -16469,7 +16858,7 @@
     "/task-runs": {
       "get": {
         "summary": "List task runs",
-        "description": "List task runs that match the provided filters. If no filters are provided, all task runs accessible by the authenticated user are returned.",
+        "description": "List task runs that match the provided filters. If no filters are provided, all task runs accessible by the authenticated user are returned.\n\n`project` and `environment` return task runs from the workflows in that project or environment. Other filters narrow the result further: a `workflowId` outside the project is rejected, and a `workflowId` or `taskSlug` that names a workflow outside the environment matches nothing.\n",
         "tags": [
           "Workflow Tasks"
         ],
@@ -16503,6 +16892,27 @@
           },
           {
             "$ref": "#/paths/~1tasks/parameters/3"
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "description": "The ID of a project. Returns only task runs from workflows in this project.",
+            "example": "prj-d0hp8fs9c44c73a6f1qg",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "description": "The ID of an environment. Returns only task runs from workflows in this environment.",
+            "example": "evm-d0hp8fs9c44c73a6f1qg",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/paths/~1metrics~1cpu/parameters/9"
           }
         ],
         "responses": {
@@ -16520,7 +16930,14 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "description": "Bad request. The error body's optional `code` field identifies\nspecific failures that clients can handle machine-readably.\n\nError codes:\n- `multiple_regions`: the workflows in the project or environment\n  span more than one region. Pass `region` to list task runs from\n  one region.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/401Unauthorized"
@@ -18411,7 +18828,7 @@
             }
           },
           "400": {
-            "description": "The request is invalid.\n\n- `invalid_snapshot_name`: `snapshotName` is malformed.\n- Both `snapshotId` and `snapshotName` are provided. No error code is returned.\n- `invalid_sandbox_name`: `name` exceeds 64 characters or starts with `sbx-`.\n- `sandbox_group_limit_reached`: The workspace has no default sandbox group and has reached its sandbox group limit.\n- `invalid_sandbox_plan`: The plan is not supported. The error message lists accepted plans.\n- `invalid_timeout_seconds`: A nonzero `timeoutSeconds` is outside the range of 60 to the workspace's maximum, which defaults to 2592000 (30 days).\n",
+            "description": "The request is invalid.\n\n- `invalid_snapshot_name`: `snapshotName` is malformed.\n- Both `snapshotId` and `snapshotName` are provided. No error code is returned.\n- `invalid_sandbox_name`: `name` exceeds 64 characters or starts with `sbx-`.\n- `sandbox_group_limit_reached`: The workspace has no default sandbox group and has reached its sandbox group limit.\n- `invalid_sandbox_plan`: The plan is not supported. The error message lists accepted plans.\n- `invalid_timeout_seconds`: A nonzero `timeoutSeconds` is outside the range of 60 to the workspace's maximum, which defaults to 2592000 (30 days).\n- `invalid_idle_timeout_seconds`: A nonzero `idleTimeoutSeconds` is outside the range of 60 to 86400 (24 hours).\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -18437,7 +18854,7 @@
             }
           },
           "409": {
-            "description": "The current state of the resource conflicts with this request.\n\n- `snapshot_not_available`: The snapshot is not `available`. This also applies to snapshots selected by name.\n- `snapshot_plan_mismatch`: A runtime snapshot requires a different compute plan. This also applies to snapshots selected by name.\n- `sandbox_group_suspended`: The sandbox group is suspended.\n- `build_not_succeeded`: The specified build has not succeeded, or no build with the specified name has succeeded.\n",
+            "description": "The current state of the resource conflicts with this request.\n\n- `snapshot_not_available`: The snapshot is not `available`. This also applies to snapshots selected by name.\n- `snapshot_plan_mismatch`: A runtime snapshot requires a different compute plan. This also applies to snapshots selected by name.\n- `snapshot_mount_mismatch`: The request leaves out a shared filesystem that a runtime snapshot's source mounted, or mounts it at a different path. The message names each one. This also applies to snapshots selected by name.\n- `sandbox_group_suspended`: The sandbox group is suspended.\n- `build_not_succeeded`: The specified build has not succeeded, or no build with the specified name has succeeded.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -18988,6 +19405,7 @@
                       "enum": [
                         "sync",
                         "stream",
+                        "session",
                         "upload",
                         "download"
                       ]
@@ -20766,19 +21184,20 @@
           "name": "operation",
           "in": "path",
           "required": true,
-          "description": "The command run operation to authorize. Use `sync` for a buffered response or `stream` for server-sent events.",
+          "description": "The command run operation to authorize. Use `sync` for a buffered response, `stream` for server-sent events, or `session` for a WebSocket that also carries the command's stdin.\n",
           "schema": {
             "type": "string",
             "enum": [
               "sync",
-              "stream"
+              "stream",
+              "session"
             ]
           }
         }
       ],
       "post": {
         "summary": "Create a connect token for a sandbox run",
-        "description": "Create a short-lived connect token for a command run in this sandbox. Send the command to the URL in the response, using the token as the bearer token. The token authorizes only the requested operation.\n",
+        "description": "Create a short-lived connect token for a command run in this sandbox. Send the command to the URL in the response, using the token as the bearer token. The token authorizes only the requested operation.\nA `session` opens a WebSocket at `uri`, using the `wss` scheme, with the `render.sandbox-exec.v1` subprotocol. While the connection is open, the caller can write to the command's stdin, close stdin, and send it signals. If the connection closes, the command keeps running, as other runs do: its later output is dropped and its stdin closes immediately. Send it a signal before closing, or stop the execution, to end it. A sandbox that started before sessions were available answers the upgrade with 501; recreate it to use sessions.\n",
         "operationId": "connect-sandbox-run",
         "tags": [
           "Sandboxes"
@@ -20821,7 +21240,7 @@
                     },
                     "method": {
                       "type": "string",
-                      "description": "The HTTP method to use when sending the request to `uri`.",
+                      "description": "The HTTP method to use when sending the request to `uri`. A `session` is a WebSocket upgrade, so it is `GET`.",
                       "example": "POST"
                     },
                     "expiresAt": {
@@ -21480,6 +21899,7 @@
               "CreateProjectEvent",
               "CreateRedisEvent",
               "CreateSSOConnectionEvent",
+              "CreateSandboxCredentialEvent",
               "CreateSavedSearchEvent",
               "CreateServerDiskEvent",
               "CreateServerEvent",
@@ -21496,6 +21916,7 @@
               "DeleteProjectEvent",
               "DeleteRedisEvent",
               "DeleteSSOConnectionEvent",
+              "DeleteSandboxCredentialEvent",
               "DeleteSavedSearchEvent",
               "DeleteServerDiskEvent",
               "DeleteServerEvent",
@@ -21517,6 +21938,7 @@
               "RemoveOrgMemberEvent",
               "RemoveUserFromTeamEvent",
               "RestoreDiskSnapshotEvent",
+              "RestoreSandboxCredentialEvent",
               "ResumePostgresEvent",
               "ResumeServiceEvent",
               "RevokeOrganizationSCIMToken",
@@ -21531,6 +21953,7 @@
               "UpdateOrgPaymentMethodEvent",
               "UpdateOtelIntegrationEvent",
               "UpdateSSOConnectionEvent",
+              "UpdateSandboxCredentialEvent",
               "UpdateServiceBuildSourceEvent",
               "UpdateServiceNameEvent",
               "UpdateWebhookEvent",
@@ -23854,6 +24277,7 @@
           "snapshot_creating",
           "snapshot_not_available",
           "snapshot_plan_mismatch",
+          "snapshot_mount_mismatch",
           "snapshot_not_found",
           "build_not_found",
           "build_not_succeeded",
@@ -23870,8 +24294,10 @@
           "default_sandbox_group_not_deletable",
           "invalid_sandbox_plan",
           "invalid_timeout_seconds",
+          "invalid_idle_timeout_seconds",
           "build_source_region_mismatch",
-          "image_in_use"
+          "image_in_use",
+          "repo_in_use"
         ],
         "x-enum-varnames": [
           "ErrorCodeInsufficientTokenScope",
@@ -23889,6 +24315,7 @@
           "ErrorCodeSnapshotCreating",
           "ErrorCodeSnapshotNotAvailable",
           "ErrorCodeSnapshotPlanMismatch",
+          "ErrorCodeSnapshotMountMismatch",
           "ErrorCodeSnapshotNotFound",
           "ErrorCodeBuildNotFound",
           "ErrorCodeBuildNotSucceeded",
@@ -23905,8 +24332,10 @@
           "ErrorCodeDefaultSandboxGroupNotDeletable",
           "ErrorCodeInvalidSandboxPlan",
           "ErrorCodeInvalidTimeoutSeconds",
+          "ErrorCodeInvalidIdleTimeoutSeconds",
           "ErrorCodeBuildSourceRegionMismatch",
-          "ErrorCodeImageInUse"
+          "ErrorCodeImageInUse",
+          "ErrorCodeRepoInUse"
         ],
         "x-enum-descriptions": [
           "The scoped API token does not satisfy the endpoint's minimum scope requirements.",
@@ -23924,6 +24353,7 @@
           "A snapshot delete was requested while the capture is still in progress.",
           "A sandbox create named a source snapshot that is not available.",
           "A sandbox create named a runtime source snapshot with a different plan.",
+          "A sandbox create named a runtime source snapshot but left out a shared filesystem mount of the snapshot's source.",
           "A sandbox create named a source snapshot that does not exist.",
           "A sandbox create or build request named a build that does not exist in the sandbox group.",
           "A sandbox create named a build that has not succeeded.",
@@ -23940,8 +24370,10 @@
           "A delete of the owner's default sandbox group.",
           "A sandbox create asked for a plan that does not exist or is not offered.",
           "A sandbox create asked for a timeoutSeconds below 0 or above the maximum.",
+          "A sandbox create asked for an idleTimeoutSeconds other than 0 or outside the allowed range.",
           "A service create or update linked a git-backed Build Source in a different region than the service.",
-          "A sandbox image delete named a build that sandboxes or snapshots still boot from; the message lists them."
+          "A sandbox image delete named a build that sandboxes or snapshots still boot from; the message lists them.",
+          "A hosted repo delete failed because services, cron jobs, Workflows, Build Sources or Blueprints still build from the repo."
         ]
       },
       "pullRequestPreviewsEnabled": {
