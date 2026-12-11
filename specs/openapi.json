@@ -25629,6 +25629,10 @@
       "postgresPATCHInput": {
         "type": "object",
         "properties": {
+          "passwordEncryption": {
+            "type": "string",
+            "description": "Switch the default for future password changes to SCRAM. Runs immediate maintenance on the primary and its read replicas."
+          },
           "name": {
             "type": "string"
           },
@@ -25814,6 +25818,11 @@
           "databaseUser": {
             "type": "string"
           },
+          "passwordEncryption": {
+            "type": "string",
+            "readOnly": true,
+            "description": "Configured default for future password changes. Existing role passwords may use a different format."
+          },
           "environmentId": {
             "type": "string"
           },
@@ -25932,6 +25941,11 @@
           },
           "databaseUser": {
             "type": "string"
+          },
+          "passwordEncryption": {
+            "type": "string",
+            "readOnly": true,
+            "description": "Configured default for future password changes. Existing role passwords may use a different format."
           },
           "environmentId": {
             "type": "string"
