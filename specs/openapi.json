@@ -25859,6 +25859,9 @@
           "version": {
             "$ref": "#/components/schemas/postgresVersion"
           },
+          "minorVersion": {
+            "type": "string"
+          },
           "suspended": {
             "type": "string",
             "enum": [
@@ -25985,6 +25988,9 @@
           },
           "version": {
             "$ref": "#/components/schemas/postgresVersion"
+          },
+          "minorVersion": {
+            "type": "string"
           },
           "suspended": {
             "type": "string",
