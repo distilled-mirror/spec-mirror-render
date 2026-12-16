@@ -13042,7 +13042,7 @@
           "Projects & Environments"
         ],
         "summary": "Update environment",
-        "description": "Update the details of the environment with the provided ID.",
+        "description": "Update the details of the environment with the provided ID.\n\nEnabling environment protection or network isolation requires Pro or higher (Professional or higher on legacy pricing).\nRequests that fail this plan check return `403`.\n",
         "operationId": "update-environment",
         "requestBody": {
           "required": true,
@@ -24876,7 +24876,11 @@
           "sandbox_ingress_not_found",
           "port_not_exposed",
           "port_limit_exceeded",
-          "port_routing_unavailable"
+          "port_routing_unavailable",
+          "logical_replication_unavailable",
+          "replication_slot_limit_reached",
+          "logical_replication_operation_in_progress",
+          "maintenance_in_progress"
         ],
         "x-enum-varnames": [
           "ErrorCodeInsufficientTokenScope",
@@ -24920,7 +24924,11 @@
           "ErrorCodeSandboxIngressNotFound",
           "ErrorCodePortNotExposed",
           "ErrorCodePortLimitExceeded",
-          "ErrorCodePortRoutingUnavailable"
+          "ErrorCodePortRoutingUnavailable",
+          "ErrorCodeLogicalReplicationUnavailable",
+          "ErrorCodeReplicationSlotLimitReached",
+          "ErrorCodeLogicalReplicationOperationInProgress",
+          "ErrorCodeMaintenanceInProgress"
         ],
         "x-enum-descriptions": [
           "The scoped API token does not satisfy the endpoint's minimum scope requirements.",
@@ -24964,7 +24972,11 @@
           "A sandbox port request named a sandbox that is missing, terminated, or unavailable to the caller, or whose workspace can't use sandbox ingress.",
           "A sandbox port lookup named a port that is not exposed.",
           "A sandbox port request would expose more ports than the limit; the response includes limit and usage.",
-          "A sandbox port change could not be applied or confirmed; the request can be retried."
+          "A sandbox port change could not be applied or confirmed; the request can be retried.",
+          "A logical replication request for a Postgres database that can't use logical replication; the message lists the reasons.",
+          "A replication slot create on a Postgres database that already has as many slots as its plan allows.",
+          "A logical replication change requested while a different one is running on the same Postgres database.",
+          "A change refused because a maintenance is running on the resource; retry after it finishes."
         ]
       },
       "pullRequestPreviewsEnabled": {
