@@ -10148,10 +10148,10 @@
         {
           "name": "resource",
           "in": "query",
-          "description": "Task ID to query. When multiple task IDs are provided, they are ORed together",
+          "description": "Workflow ID to query. When several workflow IDs are provided, their counts are summed. All of them must belong to one workspace and one region.",
           "schema": {
             "type": "string",
-            "example": "tsk-xxxxx"
+            "example": "wfl-xxxxx"
           }
         }
       ],
@@ -10168,6 +10168,9 @@
           },
           "400": {
             "$ref": "#/components/responses/400TaskRunMetricsBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
           },
           "429": {
             "$ref": "#/components/responses/429RateLimit"
@@ -10231,6 +10234,9 @@
           },
           "400": {
             "$ref": "#/components/responses/400TaskRunMetricsBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
           },
           "429": {
             "$ref": "#/components/responses/429RateLimit"
@@ -17244,19 +17250,7 @@
                     "example": "my-workflow-slug/my-task, my-workflow-slug/my-task:SHA123"
                   },
                   "input": {
-                    "description": "Input data for a task. Can be either an array (for positional arguments) or an object (for named parameters).",
-                    "oneOf": [
-                      {
-                        "type": "array",
-                        "items": {},
-                        "description": "Positional arguments passed to the task function"
-                      },
-                      {
-                        "type": "object",
-                        "additionalProperties": {},
-                        "description": "Named parameters passed to the task function as keyword arguments"
-                      }
-                    ]
+                    "$ref": "#/components/schemas/scheduleWithCursor/properties/schedule/properties/input"
                   },
                   "idempotencyKey": {
                     "type": "string",
@@ -17326,7 +17320,7 @@
                       "format": "date-time"
                     },
                     "input": {
-                      "$ref": "#/paths/~1task-runs/post/requestBody/content/application~1json/schema/properties/input"
+                      "$ref": "#/components/schemas/scheduleWithCursor/properties/schedule/properties/input"
                     },
                     "parentTaskRunId": {
                       "type": "string"
@@ -18827,7 +18821,10 @@
                           "1c-2g",
                           "2c-4g",
                           "4c-8g",
-                          "8c-16g"
+                          "8c-16g",
+                          "16c-32g",
+                          "32c-64g",
+                          "32c-128g"
                         ],
                         "x-enum-varnames": [
                           "Starter",
@@ -18836,7 +18833,10 @@
                           "SandboxPlan1c2g",
                           "SandboxPlan2c4g",
                           "SandboxPlan4c8g",
-                          "SandboxPlan8c16g"
+                          "SandboxPlan8c16g",
+                          "SandboxPlan16c32g",
+                          "SandboxPlan32c64g",
+                          "SandboxPlan32c128g"
                         ],
                         "description": "The compute plan for the sandbox. The `starter`, `standard`, and `pro` plans are deprecated."
                       },
@@ -21158,7 +21158,7 @@
       },
       "post": {
         "summary": "Create sandbox build",
-        "description": "Start converting an OCI container image into an image that sandboxes can use. New builds run asynchronously. Retrieve the build until its status is `succeeded` or `failed`. After it succeeds, provide its ID as `buildId` when creating a sandbox.\n\nIf the group already has a pending, running, or succeeded build for the same name and image digest, Render returns that build. Retrying a failed build starts a new build.\n",
+        "description": "Start converting an OCI container image into an image that sandboxes can use. New builds run asynchronously. Retrieve the build until its status is `succeeded` or `failed`. After it succeeds, provide its ID as `buildId` when creating a sandbox.\n\nRender preserves the source image's package repository configuration. If sandboxes created from a custom Debian or Ubuntu image will run `apt-get` under an `allow-list` network policy (which permits only HTTPS egress), configure `https://` apt sources in the source image.\n\nIf the group already has a pending, running, or succeeded build for the same name and image digest, Render returns that build. Retrying a failed build starts a new build.\n",
         "operationId": "create-sandbox-build",
         "tags": [
           "Sandboxes"
@@ -22722,6 +22722,95 @@
         "properties": {
           "workflow": {
             "$ref": "#/paths/~1workflows/post/responses/201/content/application~1json/schema"
+          },
+          "cursor": {
+            "$ref": "#/components/schemas/cursor"
+          }
+        }
+      },
+      "scheduleWithCursor": {
+        "type": "object",
+        "required": [
+          "schedule",
+          "cursor"
+        ],
+        "properties": {
+          "schedule": {
+            "type": "object",
+            "description": "A cron schedule that runs a task or flow with saved input.",
+            "required": [
+              "id",
+              "workflowId",
+              "taskName",
+              "name",
+              "cronExpression",
+              "input",
+              "createdAt",
+              "updatedAt"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "example": "sch-d0hp8fs9c44c73a6f1qg"
+              },
+              "workflowId": {
+                "type": "string",
+                "example": "wfl-d0hp8fs9c44c73a6f1qg"
+              },
+              "taskName": {
+                "type": "string",
+                "example": "nightly-ingest"
+              },
+              "name": {
+                "type": "string",
+                "example": "Nightly ingest"
+              },
+              "description": {
+                "type": "string"
+              },
+              "cronExpression": {
+                "type": "string",
+                "description": "A standard five-field cron expression: minute, hour, day of month, month, and day of week. Evaluated in UTC.",
+                "example": "23 1 * * *"
+              },
+              "input": {
+                "description": "Input data for a task. Can be either an array (for positional arguments) or an object (for named parameters).",
+                "oneOf": [
+                  {
+                    "type": "array",
+                    "items": {},
+                    "description": "Positional arguments passed to the task function"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {},
+                    "description": "Named parameters passed to the task function as keyword arguments"
+                  }
+                ]
+              },
+              "nextRunAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When the schedule next runs. Absent if it has no future run."
+              },
+              "lastDispatchError": {
+                "type": "string",
+                "description": "Why the schedule most recently failed to start a run."
+              },
+              "lastDispatchErrorAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When the schedule most recently failed to start a run."
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
           },
           "cursor": {
             "$ref": "#/components/schemas/cursor"
@@ -27205,7 +27294,7 @@
         }
       },
       "400TaskRunMetricsBadRequest": {
-        "description": "The request could not be understood by the server. The error body's\noptional `code` field identifies specific failures that clients can\nhandle machine-readably.\n\nError codes:\n- `multiple_regions`: the queried resources span more than one region\n",
+        "description": "The request could not be understood by the server. The error body's\noptional `code` field identifies specific failures that clients can\nhandle machine-readably.\n\nError codes:\n- `multiple_regions`: the queried resources span more than one region\n- `too_many_resources`: more than 500 resources were queried (`/metrics/task-runs-completed` only)\n",
         "content": {
           "application/json": {
             "schema": {
