@@ -14441,7 +14441,7 @@
                           }
                         }
                       },
-                      "description": "Services currently linked to this build source."
+                      "description": "Services currently linked to this build source, leaving out PR previews."
                     }
                   }
                 }
@@ -24969,7 +24969,8 @@
           "logical_replication_unavailable",
           "replication_slot_limit_reached",
           "logical_replication_operation_in_progress",
-          "maintenance_in_progress"
+          "maintenance_in_progress",
+          "shared_filesystem_in_use"
         ],
         "x-enum-varnames": [
           "ErrorCodeInsufficientTokenScope",
@@ -25017,7 +25018,8 @@
           "ErrorCodeLogicalReplicationUnavailable",
           "ErrorCodeReplicationSlotLimitReached",
           "ErrorCodeLogicalReplicationOperationInProgress",
-          "ErrorCodeMaintenanceInProgress"
+          "ErrorCodeMaintenanceInProgress",
+          "ErrorCodeSharedFilesystemInUse"
         ],
         "x-enum-descriptions": [
           "The scoped API token does not satisfy the endpoint's minimum scope requirements.",
@@ -25065,7 +25067,8 @@
           "A logical replication request for a Postgres database that can't use logical replication; the message lists the reasons.",
           "A replication slot create on a Postgres database that already has as many slots as its plan allows.",
           "A logical replication change requested while a different one is running on the same Postgres database.",
-          "A change refused because a maintenance is running on the resource; retry after it finishes."
+          "A change refused because a maintenance is running on the resource; retry after it finishes.",
+          "A shared filesystem delete failed because the shared filesystem is currently mounted."
         ]
       },
       "pullRequestPreviewsEnabled": {
